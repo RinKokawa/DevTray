@@ -1,0 +1,29 @@
+name: Publish DevTray 0.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-0.1.0.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download verified Windows build
+        run: |
+          gh api repos/"$GH_REPO"/actions/artifacts/15560404932/zip > portable.zip
+          echo '666a85726caa50bc02a69436cde727fc82860b7a27d7559513fa84291a6f9862  portable.zip' | sha256sum --check
+          unzip -q portable.zip -d portable
+          mapfile -d '' files < <(find portable -type f -iname '*.exe' -print0)
+          test "${#files[@]}" -eq 1
+          mv "${files[0]}" DevTray-0.1.0-Windows-x64.exe
+      - name: Publish portable executable
+        run: |
+          gh release create v0.1.0 DevTray-0.1.0-Windows-x64.exe --target 5f5c9b3ac9dc57b20daa6e12faaa4c97d1135e8a --title 'DevTray v0.1.0' --notes 'Windows x64 便携版。下载并运行下方的 .exe，即可从系统托盘启停本地服务、查看日志和打开网页。'
