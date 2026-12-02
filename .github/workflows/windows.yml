@@ -17,3 +17,23 @@ jobs:
           name: DevTray-Windows-x64
           path: release/*.exe
           if-no-files-found: error
+  publish:
+    needs: windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DevTray-Windows-x64
+          path: portable
+      - name: Publish new package version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if gh release view "v$version" >/dev/null 2>&1; then exit 0; fi
+          mv portable/*.exe "DevTray-$version-Windows-x64.exe"
+          gh release create "v$version" "DevTray-$version-Windows-x64.exe" --target "$GITHUB_SHA" --title "DevTray v$version" --generate-notes
